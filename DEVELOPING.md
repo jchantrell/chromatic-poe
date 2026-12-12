@@ -1,6 +1,6 @@
 # TLDR
 
-Chromatic is a [SolidJS](https://www.solidjs.com/) application made with [Tauri](https://tauri.app/) that utilises Path of Exile's dat files at build time to supply most of the needed data.
+Chromatic is a [SolidJS](https://www.solidjs.com/) application made with [Tauri](https://tauri.app/) that builds its item data from Path of Exile's dat files.
 
 Requirements (based on WSL & Linux):
 - Node 20+
@@ -9,17 +9,26 @@ Requirements (based on WSL & Linux):
 
 ## Setup
 
-Run `ci/setup.sh` to do a complete build of the project. If this script does not work for you for whatever reason, the steps it does are as follows: 
-- Install dependencies via pnpm
-- Fetch the latest game files via `pathofexile-dat`, using `curl` and `jq` to fetch and append the latest patch versions from [vitaminmoo's patch server proxy](https://poe-versions.obsoleet.org/)
-- Call `pnpm dat` (which runs `packages/data/dat.ts`). This will:
-1. Transform the extracted game files into a local SQLite DB (`chromatic.db` in root directory)
-2. Query the built SQLite DB for a transformed version of the game's items for use in the frontend
-3. Query PoE Wiki's [Cargo API](https://www.poewiki.net/wiki/Path_of_Exile_Wiki:Data_query_API) for information that cannot be inferred from the game files and append to SQLite query output
-4. Extract all needed images and other assets into the `packages/assets` directory and update the extracted items with paths to the extracted assets
-5. Write the extracted items to `packages/data/{version}/items.json` for use in the frontend (which is just imported as JSON using Vite)
+- `pnpm install`
+- `pnpm dev` runs the desktop app, `pnpm build` builds it for your system and `pnpm build:windows` cross-compiles for Windows from Linux/WSL.
+- `pnpm test`, `pnpm lint` and `pnpm typecheck` run the checks.
 
-After these steps have been completed, you can the dev server using `pnpm dev` and you can build the project using `pnpm build` to build for the system you are on. Alternatively if you are on Linux/WSL and want to build for Windows, you can run `pnpm build:windows`.
+No game data is bundled with the app. At runtime it downloads the data release for the latest patch from this repository's GitHub releases, and item art straight from the game's CDN.
+
+## Game data
+
+> Located in `app/data`, with the SQL shared from `app/frontend/lib/queries.ts`
+
+`pnpm data:poe1` and `pnpm data:poe2` (or `pnpm data` for both) build a data release into `app/data/output`:
+1. Ask GGG's patch servers for the live patch version
+2. Download the needed bundles from the game CDN (cached in `.cache/bundles`) and load the `.datc64` tables into an in-memory SQLite DB using `pathofexile-dat`
+3. Query items, uniques and minimap icons, and extract mods and their stat descriptions
+4. Enrich uniques with base types from the [PoE Wiki](https://www.poewiki.net/) / [PoE 2 Wiki](https://www.poe2wiki.net/) Cargo APIs, and with PoE Ladder tiers for PoE1 when `POELADDER_LEAGUE_SLUG_POE1` is set
+5. Write `items.json`, `uniques.json`, `mods.json`, `minimap.json`, `manifest.json` and `unmapped.json`
+
+`unmapped.json` lists base items no query branch claimed. Check it after a major patch: new item classes show up there and need a branch in `queries.ts`. PoE2's files still carry many PoE1 leftovers, so that list is never empty.
+
+The `Data` workflow runs this on a schedule and publishes `data-<game>-<patch>` releases, a `data-<game>-latest` pointer the app resolves on start-up, and `data-live` with the patches the CDN currently serves.
 
 ## Frontend with SolidJS
 
