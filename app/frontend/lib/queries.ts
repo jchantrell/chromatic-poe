@@ -294,7 +294,7 @@ null as type,
 price AS score, 
 ${extraFields}
 FROM ITEMS
-WHERE exchangeCategory = 'Lifeforce'
+WHERE exchangeCategory = 'Harvest'
 
 UNION ALL
 SELECT DISTINCT
@@ -335,13 +335,13 @@ WHERE class = 'Maps' AND name != 'The Shaper''s Realm'
 UNION ALL
 SELECT DISTINCT
 name,
-'Scarabs' as category,
+'Fragments' AS category,
 exchangeSubCategory as class,
 null as type,
 price AS score, 
 ${extraFields}
 FROM ITEMS
-WHERE exchangeCategory = 'Scarabs'
+WHERE exchangeCategory = 'Threads' OR exchangeSubCategory = 'Enshrouding Crystals'
 
 UNION ALL
 SELECT DISTINCT
@@ -363,8 +363,7 @@ null as type,
 price AS score, 
 ${extraFields}
 FROM ITEMS
-WHERE name LIKE 'Allflame Ember of%'
--- OR class IN ('Embers of the Allflame')
+WHERE name LIKE '%Allflame Ember of%'
 
 UNION ALL
 SELECT DISTINCT
@@ -482,7 +481,7 @@ null as type,
 price AS score, 
 ${extraFields}
 FROM ITEMS
-WHERE exchangeCategory IN ('Currency')
+WHERE exchangeCategory IN ('Currency') AND exchangeSubCategory != 'Allflame Embers'
 
 UNION ALL
 
@@ -752,24 +751,21 @@ ${extraFields}
 FROM ITEMS
 WHERE class = 'Vault Keys'
 
-UNION ALL
-SELECT
-name,
-'Leagues' AS category,
-'Keepers' AS class,
-class as type,
-price AS score, 
-${extraFields}
-FROM ITEMS
-WHERE class IN ('Grafts', 'Wombgifts')
-
 
 UNION ALL
 SELECT
 name,
 'Scarabs' AS category,
-'Legacy' AS class,
-null as type,
+(CASE
+  WHEN name LIKE 'Scarab of%'
+  THEN 'Miscellaneous'
+  ELSE REPLACE(REPLACE(REPLACE(REPLACE(SUBSTR(name, 1, INSTR(name, ' Scarab') - 1), 'Rusted ', ''), 'Polished ', ''), 'Gilded ', ''), 'Winged ', '')
+END) AS class,
+(CASE
+  WHEN name LIKE 'Rusted %' OR name LIKE 'Polished %' OR name LIKE 'Gilded %' OR name LIKE 'Winged %'
+  THEN 'Legacy'
+  ELSE null
+END) as type,
 price AS score, 
 ${extraFields}
 FROM ITEMS
@@ -784,7 +780,57 @@ null as type,
 price AS score, 
 ${extraFields}
 FROM ITEMS
-WHERE class = 'Map Fragments' AND (name LIKE '% Lure' OR name LIKE ' ''s Key%')
+WHERE class = 'Map Fragments'
+AND exchangeCategory IS NULL
+AND name NOT LIKE '%Scarab%'
+AND name NOT LIKE '%Timeless%'
+AND name != 'Blood-filled Vessel'
+AND name NOT IN (SELECT name FROM ITEMS WHERE exchangeCategory IS NOT NULL)
+
+UNION ALL
+SELECT
+name,
+'Fragments' AS category,
+'Breachstones' AS class,
+null as type,
+price AS score, 
+${extraFields}
+FROM ITEMS
+WHERE class = 'Breachstones'
+
+UNION ALL
+SELECT
+name,
+'Currency' AS category,
+'Memories' AS class,
+null as type,
+price AS score, 
+${extraFields}
+FROM ITEMS
+WHERE class = 'Memories'
+
+UNION ALL
+SELECT
+name,
+'Leagues' AS category,
+class,
+null as type,
+price AS score, 
+${extraFields}
+FROM ITEMS
+WHERE class IN ('Viscera', 'Chart', 'Cursed Ducat', 'Enshrouded Items', 'Charms', 'Leaguestones', 'Sentinels', 'Metamorph Samples', 'Sanctified Relics')
+OR name = 'Mystery Leaguestone'
+
+UNION ALL
+SELECT
+name,
+'Leagues' AS category,
+'Keepers' AS class,
+class as type,
+price AS score, 
+${extraFields}
+FROM ITEMS
+WHERE class = 'Wombgifts'
 
 UNION ALL
 SELECT
@@ -872,7 +918,7 @@ null as type,
 price AS score, 
 ${extraFields}
 FROM ITEMS
-WHERE class = 'Misc Map Items'
+WHERE class = 'Misc Map Items' AND name NOT LIKE '%Breachstone'
 
 UNION ALL
 SELECT
@@ -998,8 +1044,8 @@ ${extraFields}
 FROM ITEMS
 WHERE name NOT IN (SELECT name FROM JEJI)
 AND name NOT LIKE '%[%'
-AND name NOT IN ('Archnemesis Mod', 'Wrapped Gift', 'The Shaper''s Realm')
-AND class NOT IN ('Instance Local Items', 'Microtransactions', 'Hidden Items')
+AND name NOT IN ('Archnemesis Mod', 'Wrapped Gift', 'The Shaper''s Realm', 'WIP Support', 'Vaal Soul Harvesting')
+AND class NOT IN ('', 'Instance Local Items', 'Microtransactions', 'Hidden Items')
 `;
 
 export const V2_ITEMS_QUERY = `
