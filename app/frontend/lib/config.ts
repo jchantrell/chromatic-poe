@@ -37,6 +37,9 @@ type SemVer = {
 
 import type { FontOption } from "@app/lib/fonts";
 
+const STEAM_APP_ID_POE1 = 238960;
+const STEAM_APP_ID_POE2 = 2694490;
+
 export interface ChromaticConfiguration {
   version: string;
   poe1Directory?: string | null;
@@ -215,9 +218,10 @@ class Chromatic {
     homePath: string | undefined,
     version: 1 | 2,
   ): string[] {
+    const steamAppId = version === 2 ? STEAM_APP_ID_POE2 : STEAM_APP_ID_POE1;
     return [
-      `${homePath}/.local/share/Steam/steamapps/compatdata/238960/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile${version === 2 ? " 2" : ""}`,
-      `${homePath}/.steam/root/steamapps/compatdata/238960/pfx/drive_c/users/steamuser/My Documents/My Games/Path of Exile${version === 2 ? " 2" : ""}`,
+      `${homePath}/.local/share/Steam/steamapps/compatdata/${steamAppId}/pfx/drive_c/users/steamuser/Documents/My Games/Path of Exile${version === 2 ? " 2" : ""}`,
+      `${homePath}/.steam/root/steamapps/compatdata/${steamAppId}/pfx/drive_c/users/steamuser/My Documents/My Games/Path of Exile${version === 2 ? " 2" : ""}`,
       `${docPath}/My Games/Path of Exile${version === 2 ? " 2" : ""}`,
     ];
   }

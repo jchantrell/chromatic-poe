@@ -141,10 +141,17 @@ fn send_chat_command(text: &str, tab_back: bool) {
 }
 
 #[tauri::command]
-pub fn reload(version: &str) -> String {
+pub fn reload(poe_version: u8) -> String {
+    let window_title = if poe_version == 2 {
+        "Path of Exile 2\0"
+    } else {
+        "Path of Exile\0"
+    };
+    #[cfg(not(windows))]
+    let _ = window_title;
     #[cfg(windows)]
     unsafe {
-        let window_name = "Path of Exile 2\0".as_ptr() as *const i8; // TODO: make this configurable
+        let window_name = window_title.as_ptr() as *const i8;
         let hwnd = FindWindowA(ptr::null(), window_name);
         if !hwnd.is_null() {
             SetForegroundWindow(hwnd);
