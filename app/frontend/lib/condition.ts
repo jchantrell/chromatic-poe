@@ -1775,7 +1775,7 @@ class SocketGroupCondition implements ValueCondition<string> {
   }
 
   serialize(): string {
-    return `SocketGroup ${this.operator} ${this.value}`;
+    return `SocketGroup ${this.operator ? `${this.operator} ` : ""}${this.value}`;
   }
 }
 

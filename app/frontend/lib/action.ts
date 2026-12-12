@@ -137,8 +137,19 @@ export function playEffect(color: Color, temporary?: boolean) {
   return `PlayEffect ${color}${temporary ? " Temp" : ""}`;
 }
 
+const PASSTHROUGH_KEYS = {
+  icon: /^MinimapIcon\b/,
+  beam: /^PlayEffect\b/,
+  sound: /^(PlayAlertSound|CustomAlertSound)/,
+} as const;
+
 export function serializeActions(actions: Actions) {
-  const strs = [...(actions.passthrough ?? [])];
+  const enabled = (["icon", "beam", "sound"] as const).filter(
+    (key) => actions[key]?.enabled,
+  );
+  const strs = (actions.passthrough ?? []).filter(
+    (line) => !enabled.some((key) => PASSTHROUGH_KEYS[key].test(line)),
+  );
 
   if (actions.fontSize) {
     strs.push(setFontSize(actions.fontSize));

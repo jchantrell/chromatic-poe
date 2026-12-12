@@ -115,9 +115,16 @@ describe("importFilter conditions", () => {
     ]);
   });
 
-  it("expands class aliases and keeps substring matching", async () => {
-    const [result] = await roundTrip("Show\n  Class Currency\n");
-    expect(result.conditions).toEqual(['Class "Stackable Currency"']);
+  it.each([
+    'BaseType != "Scroll of Wisdom"',
+    'SocketGroup "RGB" "WWW"',
+    "SocketGroup RGB",
+    "HasInfluence == Shaper Elder",
+    'Class "Currency"',
+  ])("does not change the meaning of %s", async (line) => {
+    const [result] = await roundTrip(`Show\n  ${line}\n`);
+    expect(result.conditions).toEqual([line]);
+    expect(result.rule.bases).toEqual([]);
   });
 
   it("resolves exact bases to items and keeps substring bases raw", async () => {
@@ -170,6 +177,15 @@ describe("importFilter actions", () => {
   ])("keeps the disabling form %s", async (line) => {
     const [result] = await roundTrip(`Show\n  ${line}\n`);
     expect(result.actions).toEqual([line]);
+  });
+
+  it("lets a later action of the same kind replace an earlier one", async () => {
+    const [off] = await roundTrip(
+      "Show\n  PlayEffect Red\n  PlayEffect None\n",
+    );
+    const [on] = await roundTrip("Show\n  PlayEffect None\n  PlayEffect Red\n");
+    expect(off.actions).toEqual(["PlayEffect None"]);
+    expect(on.actions).toEqual(["PlayEffect Red"]);
   });
 
   it("applies the documented default alpha per colour action", async () => {

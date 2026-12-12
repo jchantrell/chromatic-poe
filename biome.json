@@ -42,7 +42,7 @@
   "files": {
     "includes": [
       "**",
-      "!/**/dist",
+      "!**/dist",
       "!/**/node_modules",
       "!app/proxy/.wrangler",
       "!app/tauri/target",

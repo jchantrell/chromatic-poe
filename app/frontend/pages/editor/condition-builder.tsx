@@ -749,7 +749,7 @@ export default function ConditionManager(props: { rule: FilterRule }) {
                         class='mr-1'
                         value={condition.operator}
                         onChange={(value) => {
-                          if (value) {
+                          if (value !== null) {
                             updateCondition(condition, "operator", value);
                           }
                         }}

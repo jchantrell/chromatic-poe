@@ -86,17 +86,21 @@ const DEFAULT_ALPHA = { text: 255, border: 255, background: 240 } as const;
 const DEFAULT_ALERT_VOLUME = 50;
 const DEFAULT_CUSTOM_VOLUME = 100;
 
-const CLASS_ALIASES: Record<string, string[]> = {
-  Logbook: ["Expedition Logbooks"],
-  Jewel: ["Jewels"],
-  Currency: ["Stackable Currency"],
-  Flasks: ["Life Flasks", "Mana Flasks"],
+const NEGATIONS: (Operator | null)[] = [Operator.NEQ, Operator.NEQ2];
+
+const ACTION_KEYS: Record<string, keyof Actions> = {
+  MinimapIcon: "icon",
+  PlayEffect: "beam",
+  PlayAlertSound: "sound",
+  PlayAlertSoundPositional: "sound",
+  CustomAlertSound: "sound",
+  CustomAlertSoundOptional: "sound",
 };
 
-function expandClassAliases(classes: string[]): string[] {
-  const kept = classes.filter((name) => !(name in CLASS_ALIASES));
-  const expanded = classes.flatMap((name) => CLASS_ALIASES[name] ?? []);
-  return [...kept, ...expanded];
+function isNegatedBaseType(condition: ParsedFilterCondition): boolean {
+  return (
+    condition.property === "BaseType" && NEGATIONS.includes(condition.operator)
+  );
 }
 
 function splitComment(line: string): [content: string, comment: string] {
@@ -258,7 +262,7 @@ function convertCondition(condition: ParsedFilterCondition): Conditions {
     case ConditionKey.CLASSES:
       return createCondition(key, {
         operator: operator ?? Operator.NONE,
-        value: expandClassAliases(values),
+        value: values,
       });
     case ConditionKey.RARITY:
       return createCondition(key, { operator, value: values as Rarity[] });
@@ -282,9 +286,18 @@ function convertCondition(condition: ParsedFilterCondition): Conditions {
       return createCondition(key, { operator, value } as never);
     }
     case ConditionInputType.SOCKET:
-      return createCondition(key, { operator, value: values[0] } as never);
+      if (values.length > 1) {
+        return createCondition(ConditionKey.RAW, { value: raw });
+      }
+      return createCondition(key, {
+        operator: operator ?? Operator.NONE,
+        value: values[0],
+      } as never);
     case ConditionInputType.TEXT_LIST:
     case ConditionInputType.SELECT:
+      if (operator) {
+        return createCondition(ConditionKey.RAW, { value: raw });
+      }
       return createCondition(key, { value: values } as never);
     default:
       return createCondition(ConditionKey.RAW, { value: raw });
@@ -388,15 +401,21 @@ function convertAction(action: ParsedFilterAction): Partial<Actions> | null {
   }
 }
 
-/** Actions that cannot be modelled (e.g. "PlayEffect None") are kept verbatim. */
+/**
+ * Actions that cannot be modelled (e.g. "PlayEffect None") are kept verbatim.
+ * As in game, a later line of the same kind replaces an earlier one.
+ */
 function convertActions(parsed: ParsedFilterAction[]): Actions {
   return parsed.reduce<Actions>((actions, action) => {
+    const key = ACTION_KEYS[action.type];
+    const passthrough = (actions.passthrough ?? []).filter(
+      (line) => !key || ACTION_KEYS[line.split(/\s+/)[0]] !== key,
+    );
     const converted = convertAction(action);
-    if (converted) return { ...actions, ...converted };
-    return {
-      ...actions,
-      passthrough: [...(actions.passthrough ?? []), action.raw],
-    };
+    if (converted) return { ...actions, ...converted, passthrough };
+
+    const { [key]: _replaced, ...rest } = actions;
+    return { ...rest, passthrough: [...passthrough, action.raw] };
   }, {});
 }
 
@@ -409,6 +428,7 @@ function convertBases(rule: ParsedFilterRule): {
 
   for (const condition of rule.conditions) {
     if (condition.property !== "BaseType") continue;
+    if (isNegatedBaseType(condition)) continue;
     const isExact =
       condition.operator === Operator.EXACT ||
       condition.operator === Operator.EQ;
@@ -458,7 +478,10 @@ function convertRule(rule: ParsedFilterRule): FilterRule {
     conditions: [
       ...rawBaseConditions,
       ...rule.conditions
-        .filter((condition) => condition.property !== "BaseType")
+        .filter(
+          (condition) =>
+            condition.property !== "BaseType" || isNegatedBaseType(condition),
+        )
         .map(convertCondition),
     ],
     actions: convertActions(rule.actions),
