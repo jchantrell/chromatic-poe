@@ -16,7 +16,9 @@
     "data:poe1": "tsx app/data/extract.ts --game poe1",
     "data:poe2": "tsx app/data/extract.ts --game poe2",
     "tauri": "tauri",
-    "icon": "tauri icon packages/assets/tainted-chromatic-icon.png"
+    "icon": "tauri icon assets/tainted-chromatic-icon.png",
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit -p ."
   },
   "license": "MIT",
   "dependencies": {

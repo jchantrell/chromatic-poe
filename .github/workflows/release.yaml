@@ -105,7 +105,7 @@ jobs:
       - name: Setup Rust cache
         uses: swatinem/rust-cache@v2
         with:
-          workspaces: './src-tauri -> target'
+          workspaces: './app/tauri -> target'
 
       - name: Install frontend dependencies
         run: pnpm install --frozen-lockfile
