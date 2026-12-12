@@ -1164,7 +1164,7 @@ name,
 'Weapons' AS category,
 class,
 null as type,
-(dmgMin + dmgMax) / 2 * (1000 / speed) AS score,
+COALESCE((dmgMin + dmgMax) / 2 * (1000 / speed), 0) AS score,
 ${extraFields}
 FROM REMAINING
 WHERE category IN ('One Hand Sword', 'Two Hand Sword', 'One Hand Axe', 'Two Hand Axe', 'One Hand Mace', 'Two Hand Mace', 'Bow', 'Crossbow', 'Spear', 'Flail', 'Dagger', 'Claw', 'Wand', 'Staff', 'Warstaff', 'Sceptre', 'Talisman', 'FishingRod')
@@ -1194,7 +1194,7 @@ END) AS type,
 0 AS score,
 ${extraFields}
 FROM REMAINING
-WHERE category IN ('Shield', 'Buckler', 'Focus', 'Quiver', 'TrapTool')
+WHERE category IN ('Shield', 'Buckler', 'Targe', 'CrestShield', 'Focus', 'Quiver', 'TrapTool')
 
 UNION ALL
 
@@ -1260,7 +1260,7 @@ SELECT DISTINCT
 name,
 'Charms' AS category,
 (CASE
-  WHEN name IN ('Thawing Charm', 'Shivering Charm', 'Antidote Charm', 'Dousing Charm', 'Grounding Charm', 'Stone Charm', 'Silver Charm', 'Staunching Charm')
+  WHEN name IN ('Thawing Charm', 'Antidote Charm', 'Dousing Charm', 'Grounding Charm', 'Stone Charm', 'Silver Charm', 'Staunching Charm')
   THEN 'Ailment'
   WHEN name IN ('Ruby Charm', 'Sapphire Charm', 'Topaz Charm', 'Amethyst Charm')
   THEN 'Resist'
@@ -1300,6 +1300,19 @@ strReq + dexReq + intReq AS score,
 ${extraFields}
 FROM REMAINING
 WHERE category IN ('Active Skill Gem', 'Support Skill Gem') AND name NOT IN ('Coming Soon', 'Shroud')
+
+UNION ALL
+
+-- Meta gems have an unnamed item class
+SELECT DISTINCT
+name,
+'Gems' AS category,
+'Meta Skill Gems' AS class,
+null as type,
+0 AS score,
+${extraFields}
+FROM REMAINING
+WHERE category = 'MetaSkillGem'
 
 UNION ALL
 
@@ -1486,6 +1499,58 @@ null as type,
 ${extraFields}
 FROM REMAINING
 WHERE class = 'Vault Keys'
+
+UNION ALL
+
+-- Pinnacle keys without exchange mapping
+SELECT DISTINCT
+name,
+'Fragments' AS category,
+'Pinnacle Fragments' as class,
+null as type,
+0 AS score,
+${extraFields}
+FROM REMAINING
+WHERE class = 'Pinnacle Keys'
+
+UNION ALL
+
+-- Omens without exchange mapping
+SELECT DISTINCT
+name,
+'Ritual' AS category,
+'Omens' as class,
+null as type,
+0 AS score,
+${extraFields}
+FROM REMAINING
+WHERE class = 'Omen'
+
+UNION ALL
+
+-- Wombgifts
+SELECT DISTINCT
+name,
+'Breach' AS category,
+class,
+null as type,
+0 AS score,
+${extraFields}
+FROM REMAINING
+WHERE class = 'Wombgifts'
+
+UNION ALL
+
+-- New item classes without an exchange category yet
+SELECT DISTINCT
+name,
+'Miscellaneous' AS category,
+class,
+null as type,
+0 AS score,
+${extraFields}
+FROM REMAINING
+WHERE class = 'Coin' OR name = 'Coalesced Essence'
 
 UNION ALL
 
