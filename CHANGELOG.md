@@ -1,4 +1,29 @@
 See [releases](https://github.com/jchantrell/chromatic-poe/releases) for all versions.
+## [0.23.0](https://github.com/jchantrell/chromatic-poe/compare/chromatic-poe-v0.22.0...chromatic-poe-v0.23.0) (2026-12-12)
+
+
+### Features
+
+* support current filter syntax on import and export ([a540e99](https://github.com/jchantrell/chromatic-poe/commit/a540e992679c97fb93a6bcc26d6f9f2fcb55f726))
+
+
+### Bug Fixes
+
+* **data:** assign mods to wands, staves, sceptres, life flasks and new PoE2 classes ([2a30758](https://github.com/jchantrell/chromatic-poe/commit/2a307585aaeb3c62e6a215bcaea1db6d0d0d2181))
+* **data:** categorise PoE1 3.30 scarabs, threads, lifeforce and new league classes ([2fefa6b](https://github.com/jchantrell/chromatic-poe/commit/2fefa6b5e5cf5ed80d41ff6fe4f798291f4f4146))
+* **data:** decode HTML entities in wiki cargo responses ([38d0a08](https://github.com/jchantrell/chromatic-poe/commit/38d0a0865013b7a10fdafbc2a7f846f03031fbfc))
+* **data:** fetch versions from GGG patch servers ([9b6561c](https://github.com/jchantrell/chromatic-poe/commit/9b6561c8452f33897c5f37cd2f49faf0de11bba3))
+* **data:** map PoE2 1.0 targes, crest shields, meta gems and unlisted fragments ([f4a7167](https://github.com/jchantrell/chromatic-poe/commit/f4a7167a6fef25ea505ca9f6e2f227cf9790c145))
+* **data:** only alert on real problems, not data churn ([d53948e](https://github.com/jchantrell/chromatic-poe/commit/d53948eb5eeeacc64ec5e36ccf7b045745921e31))
+* **data:** read PoE1 stat descriptions from .csd and cache bundles on disk ([77374ec](https://github.com/jchantrell/chromatic-poe/commit/77374ec3188a31c63ccc3a7de53489f39aa6f530))
+* **data:** use HeistObjectives._index after upstream schema dropped Name ([115ef93](https://github.com/jchantrell/chromatic-poe/commit/115ef933c35ff2072e12a6c3302d628d5e7d50ab))
+* detect PoE2 from 0.x patch versions ([c252368](https://github.com/jchantrell/chromatic-poe/commit/c2523686e168bb7ab9fe3c2b5b5be22b445f4bc9))
+* **editor:** surface bases removed from game data in item picker ([9ae6888](https://github.com/jchantrell/chromatic-poe/commit/9ae688894e27cf26a6103a3cff3e549f214e93ee))
+* keep negated, multi-value and operator conditions intact on import ([ef7c948](https://github.com/jchantrell/chromatic-poe/commit/ef7c94850750dc970733b32ce1d9568ce49b527f))
+* load art from the live CDN patch and drop dead version fallback ([7f4b92d](https://github.com/jchantrell/chromatic-poe/commit/7f4b92d073feaf1df08905afea40753d2eb88c31))
+* reject invalid patch versions in app ([1a40b1f](https://github.com/jchantrell/chromatic-poe/commit/1a40b1fe72814beeea7d986b341024efae8d78a1))
+* reload the right game window and detect PoE2 Proton prefix ([d208af1](https://github.com/jchantrell/chromatic-poe/commit/d208af143e45c6b7cf27aa95871e3052b98abb48))
+
 ## [0.22.0](https://github.com/jchantrell/chromatic-poe/compare/chromatic-poe-v0.21.0...chromatic-poe-v0.22.0) (2026-06-28)
 
 
