@@ -21,4 +21,4 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Test
-        run: pnpm test --run
+        run: pnpm exec vitest run
