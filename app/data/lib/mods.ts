@@ -69,10 +69,11 @@ const MODIFIABLE_CLASSES = [
   "Daggers",
   "Wands",
   "Staves",
+  "Warstaves",
   "Quarterstaves",
-  "Scepters",
-  "Wands",
-  "Scepters",
+  "Sceptres",
+  "Rune Daggers",
+  "Talismans",
   "Bows",
   "Quivers",
   "Spears",
@@ -80,6 +81,11 @@ const MODIFIABLE_CLASSES = [
   "Foci",
   "Flails",
   "Bucklers",
+  "Shields",
+  "Tower Shields",
+  "Targes",
+  "Crest Shields",
+  "Tablet",
   "Traps",
   "One Hand Axes",
   "One Hand Maces",
@@ -114,6 +120,7 @@ const POE2_STAT_FILES = [
   "data/statdescriptions/map_stat_descriptions.csd",
   "data/statdescriptions/heist_equipment_stat_descriptions.csd",
   "data/statdescriptions/sanctum_relic_stat_descriptions.csd",
+  "data/statdescriptions/tablet_stat_descriptions.csd",
 ];
 
 export interface ModStats {
@@ -140,7 +147,7 @@ interface SingleMod extends Omit<Mod, "stats"> {
 
 type ItFileDefinition = {
   extends?: string;
-  tag?: string;
+  tags: string[];
 };
 
 type ItFileHierarchy = {
@@ -164,7 +171,7 @@ function countConsecutiveEntryStats(
 }
 
 function parseItFile(content: string): ItFileDefinition {
-  const def: ItFileDefinition = {};
+  const def: ItFileDefinition = { tags: [] };
   const lines = content.split("\n").map((line) => line.trim());
   let inBaseSection = false;
 
@@ -182,7 +189,8 @@ function parseItFile(content: string): ItFileDefinition {
       continue;
     }
     if (inBaseSection && line.startsWith("tag")) {
-      def.tag = line.match(/"([^"]+)"/)?.[1];
+      const tag = line.match(/"([^"]+)"/)?.[1];
+      if (tag) def.tags.push(tag);
     }
   }
   return def;
@@ -194,7 +202,7 @@ function getAllTags(itemPath: string, hierarchy: ItFileHierarchy): string[] {
   while (currentPath) {
     const def = hierarchy[currentPath];
     if (!def) break;
-    if (def.tag) tags.push(def.tag);
+    tags.push(...def.tags);
     currentPath = def.extends || "";
   }
   return tags;
@@ -644,7 +652,7 @@ function assignBasesToMods(
   const tagsCol = version === "poe1" ? "TagsKeys" : "Tags";
 
   for (const base of baseItems) {
-    if (!base[classCol]) continue;
+    if (base[classCol] == null) continue;
     const className = classesMap[base[classCol] as number];
     if (!MODIFIABLE_CLASSES.includes(className as string)) continue;
 
