@@ -8,7 +8,7 @@ import type { Item } from "./filter";
 import { IDBManager } from "./idb";
 import { MinimapManager } from "./minimap";
 import { ModManager } from "./mods";
-import { comparePatches, gameFromPatch, isPoE2, isValidPatch } from "./patch";
+import { comparePatches, gameFromPatch, isPoE2 } from "./patch";
 import { getQuery, TABLES } from "./queries";
 import { to } from "./utils";
 import { WikiManager } from "./wiki";
@@ -589,25 +589,6 @@ export class DatManager {
     }
 
     return stale;
-  }
-
-  async fetchPoeVersions(): Promise<{
-    poe1: string;
-    poe2: string;
-  }> {
-    const response = await fetch("https://poe-versions.obsoleet.org/");
-    if (!response.ok) {
-      throw new Error(
-        `Failed to fetch PoE versions: ${response.status} ${response.statusText}`,
-      );
-    }
-    const data = await response.json();
-    if (!isValidPatch(data.poe) || !isValidPatch(data.poe2)) {
-      throw new Error(
-        `Version service returned invalid versions: ${JSON.stringify(data)}`,
-      );
-    }
-    return { poe1: data.poe, poe2: data.poe2 };
   }
 }
 

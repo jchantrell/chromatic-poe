@@ -22,6 +22,7 @@ interface Store {
   appNeedsRestart: boolean;
   patchLoaded: boolean;
   poeCurrentVersions: { poe1: string; poe2: string } | null;
+  poeLiveVersions: { poe1: string; poe2: string } | null;
   iconSpritesheet: {
     url: string | undefined;
     height: number;
@@ -45,6 +46,7 @@ export const store = createMutable<Store>({
   appNeedsRestart: false,
   patchLoaded: false,
   poeCurrentVersions: null,
+  poeLiveVersions: null,
   iconSpritesheet: {
     url: undefined,
     height: 0,
@@ -86,6 +88,12 @@ export function setPoeCurrentVersions(
   versions: { poe1: string; poe2: string } | null,
 ) {
   store.poeCurrentVersions = versions;
+}
+
+export function setPoeLiveVersions(
+  versions: { poe1: string; poe2: string } | null,
+) {
+  store.poeLiveVersions = versions;
 }
 
 export async function setSounds(sounds: Sound[]) {

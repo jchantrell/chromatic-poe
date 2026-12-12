@@ -13,7 +13,7 @@ import {
 } from "@app/icons";
 import chromatic from "@app/lib/config";
 import { dat } from "@app/lib/dat";
-import { fetchLatestPatches } from "@app/lib/data-release";
+import { fetchLatestPatches, fetchLivePatches } from "@app/lib/data-release";
 import { checkForUpdate } from "@app/lib/update";
 import Editor from "@app/pages/editor";
 import LoadScreen from "@app/pages/load-screen";
@@ -24,6 +24,7 @@ import {
   setFont,
   setInitialised,
   setPoeCurrentVersions,
+  setPoeLiveVersions,
   store,
 } from "@app/store";
 import { Button } from "@app/ui/button";
@@ -39,7 +40,6 @@ import { createSignal, type JSXElement, onMount, Show } from "solid-js";
 import { toast } from "solid-sonner";
 import "./app.css";
 import { input } from "./lib/input";
-import { to } from "./lib/utils";
 
 export const BASE_URL = import.meta.env.BASE_URL;
 export const storageManager = createLocalStorageManager("theme");
@@ -261,20 +261,18 @@ function App() {
         }
       },
     );
-    const [versionError, currentVersions] = await to(
-      (async () => (await fetchLatestPatches()) ?? dat.fetchPoeVersions())(),
-    );
-    if (versionError) {
-      console.error("Failed to fetch latest PoE versions", versionError);
+    const [currentVersions, liveVersions] = await Promise.all([
+      fetchLatestPatches(),
+      fetchLivePatches(),
+    ]);
+    if (!currentVersions) {
       toast.error("Failed to fetch PoE version info", {
-        description:
-          versionError instanceof Error
-            ? versionError.message
-            : String(versionError),
+        description: "Could not reach the Chromatic data releases on GitHub.",
       });
       return;
     }
     setPoeCurrentVersions(currentVersions);
+    setPoeLiveVersions(liveVersions);
     await dat.ensureDbInitialized();
     await chromatic.init();
     if (chromatic.config?.font) {

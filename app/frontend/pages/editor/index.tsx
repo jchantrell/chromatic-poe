@@ -55,6 +55,9 @@ export default function Editor() {
     }
 
     const patch = store.filter.poePatch;
+    const liveVersions = store.poeLiveVersions;
+    const artPatch =
+      (gameVersion === 2 ? liveVersions?.poe2 : liveVersions?.poe1) ?? patch;
 
     if (loadingPatch === patch) return;
     loadingPatch = patch;
@@ -70,7 +73,7 @@ export default function Editor() {
 
     const [artError] = await to(
       dat.ensureArtCached(
-        patch,
+        artPatch,
         [{ name: "minimap", art: "Art/2DArt/Minimap/Player.dds" }],
         (p, m) => {
           setProgress(p);
@@ -181,7 +184,7 @@ export default function Editor() {
     }
     setProgress(0);
     setMessage("Downloading assets...");
-    dat.ensureArtCached(patch, itemArt, (p, m) => {
+    dat.ensureArtCached(artPatch, itemArt, (p, m) => {
       if (p < 100 && artToastId === undefined) {
         artToastId = toast(<Progress progress={progress} message={message} />, {
           duration: Infinity,

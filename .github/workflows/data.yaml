@@ -13,6 +13,8 @@ jobs:
   fetch-versions:
     name: Fetch PoE Versions
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     outputs:
       poe1_version: ${{ steps.versions.outputs.poe1 }}
       poe2_version: ${{ steps.versions.outputs.poe2 }}
@@ -33,6 +35,21 @@ jobs:
           echo "Versions: $VERSIONS"
           echo "poe1=$(echo "$VERSIONS" | jq -r '.poe1')" >> "$GITHUB_OUTPUT"
           echo "poe2=$(echo "$VERSIONS" | jq -r '.poe2')" >> "$GITHUB_OUTPUT"
+          echo "$VERSIONS" > live.json
+      - name: Publish live versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          # The app downloads art from the CDN, which only serves these patches
+          if gh release view data-live --repo "$REPO" &>/dev/null; then
+            gh release upload data-live live.json --clobber --repo "$REPO"
+          else
+            gh release create data-live live.json --latest=false \
+              --title "Live Patch Versions" \
+              --notes "Patches currently served by the game CDN." \
+              --repo "$REPO"
+          fi
 
   extract-poe1:
     name: Extract PoE1 Data

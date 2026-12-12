@@ -397,8 +397,11 @@ export async function generateFilter(
 ): Promise<Filter> {
   const patch =
     poeVersion === 2
-      ? (store.poeCurrentVersions?.poe2 ?? "4.0.0")
-      : (store.poeCurrentVersions?.poe1 ?? "3.25");
+      ? store.poeCurrentVersions?.poe2
+      : store.poeCurrentVersions?.poe1;
+  if (!patch) {
+    throw new Error("PoE version info is unavailable");
+  }
 
   let rules: FilterRule[] = [];
 

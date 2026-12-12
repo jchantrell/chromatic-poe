@@ -66,6 +66,25 @@ export async function fetchLatestPatches(): Promise<{
   return { poe1, poe2 };
 }
 
+/**
+ * Patches currently served by the game CDN. Art is only downloadable for
+ * these, which can be newer than the latest built data release.
+ */
+export async function fetchLivePatches(): Promise<{
+  poe1: string;
+  poe2: string;
+} | null> {
+  try {
+    const live = await fetchJson<{ poe1: string; poe2: string }>(
+      `${RELEASE_BASE}/data-live/live.json`,
+    );
+    return isValidPatch(live.poe1) && isValidPatch(live.poe2) ? live : null;
+  } catch (err) {
+    console.warn("[data-release] failed to resolve live patches", err);
+    return null;
+  }
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
   const response = url.startsWith("/")
     ? await fetch(url)
