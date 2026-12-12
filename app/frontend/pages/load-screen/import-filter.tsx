@@ -1,6 +1,6 @@
 import chromatic from "@app/lib/config";
 import { Filter, generateFilter } from "@app/lib/filter";
-import { validJson } from "@app/lib/utils";
+import { to, validJson } from "@app/lib/utils";
 import { store } from "@app/store";
 import { Button } from "@app/ui/button";
 import {
@@ -51,7 +51,12 @@ export default function ImportFilter() {
       await filter.save();
       store.filters.push(filter);
     } else {
-      const filter = await generateFilter(name(), version(), raw());
+      const [err, filter] = await to(generateFilter(name(), version(), raw()));
+      if (err || !filter) {
+        console.error("Failed to import filter", err);
+        toast.error(`Could not import filter: ${err?.message ?? "unknown"}`);
+        return;
+      }
       await filter.save();
       store.filters.push(filter);
     }

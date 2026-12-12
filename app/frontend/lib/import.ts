@@ -1,10 +1,19 @@
 import { camelCase } from "@app/lib/utils";
 import { ulid } from "ulid";
-import { type Actions, Color, IconSize, Shape } from "./action";
 import {
+  type Actions,
+  Color,
+  type ColorAction,
+  IconSize,
+  Shape,
+} from "./action";
+import {
+  ConditionInputType,
   ConditionKey,
   type Conditions,
+  conditionTypes,
   createCondition,
+  isConditionKey,
   Operator,
   type Rarity,
 } from "./condition";
@@ -12,165 +21,140 @@ import type { FilterItem, FilterRule } from "./filter";
 import { itemIndex } from "./items";
 import { resolveDefaultSoundId } from "./sounds";
 
-interface ParsedFilterAction {
-  type: string;
-  params: (string | number)[];
+type BlockType = "Show" | "Hide" | "Minimal";
+
+interface Token {
+  text: string;
+  quoted: boolean;
 }
 
-interface ParsedFilterRule {
-  type: "Show" | "Hide" | "Minimal";
+interface ParsedFilterAction {
+  type: string;
+  params: string[];
+  raw: string;
+}
+
+export interface ParsedFilterCondition {
+  property: string;
+  operator: Operator | null;
+  values: string[];
+  raw: string;
+}
+
+export interface ParsedFilterRule {
+  type: BlockType;
   conditions: ParsedFilterCondition[];
   actions: ParsedFilterAction[];
   comment?: string;
-  continue?: boolean;
+  continue: boolean;
 }
 
-interface ParsedFilterCondition {
-  property: string;
-  operator: string | null;
-  value:
-    | string
-    | number
-    | boolean
-    | string[]
-    | { stack: number; mods: string[] };
+export interface ParsedFilter {
+  rules: ParsedFilterRule[];
+  skipped: string[];
 }
 
-const VALID_OPERATORS = [
-  Operator.EXACT,
-  Operator.EQ,
-  Operator.NEQ2,
-  Operator.NEQ,
-  Operator.LT,
-  Operator.LTE,
-  Operator.GT,
-  Operator.GTE,
-] as const;
-
-function getClasses(value: number | string | boolean | string[]) {
-  if (Array.isArray(value) && value.includes("Logbook")) {
-    return replaceClass("Logbook", ["Expedition Logbooks"], value);
-  }
-  if (Array.isArray(value) && value.includes("Jewel")) {
-    return replaceClass("Jewel", ["Jewels"], value);
-  }
-  if (Array.isArray(value) && value.includes("Currency")) {
-    return replaceClass("Currency", ["Stackable Currency"], value);
-  }
-  if (Array.isArray(value) && value.includes("Flasks")) {
-    return replaceClass("Flasks", ["Life Flasks", "Mana Flasks"], value);
-  }
-
-  return value;
+export interface ImportResult {
+  rules: FilterRule[];
+  skipped: string[];
 }
 
-function replaceClass(
-  classToRemove: string,
-  classesToAdd: string[],
-  value: string[],
-) {
-  const filtered = value.filter((v) => v !== classToRemove);
-  filtered.push(...classesToAdd);
-  return filtered;
+const OPERATOR_PATTERN = /^(==|=|!=|!|<=|>=|<|>)(.*)$/;
+
+const ACTION_KEYWORDS = new Set([
+  "SetBorderColor",
+  "SetTextColor",
+  "SetBackgroundColor",
+  "SetFontSize",
+  "PlayAlertSound",
+  "PlayAlertSoundPositional",
+  "CustomAlertSound",
+  "CustomAlertSoundOptional",
+  "DisableDropSound",
+  "EnableDropSound",
+  "DisableDropSoundIfAlertSound",
+  "EnableDropSoundIfAlertSound",
+  "MinimapIcon",
+  "PlayEffect",
+]);
+
+const PROPERTY_KEYS: Record<string, ConditionKey> = {
+  Class: ConditionKey.CLASSES,
+};
+
+const DEFAULT_ALPHA = { text: 255, border: 255, background: 240 } as const;
+const DEFAULT_ALERT_VOLUME = 50;
+const DEFAULT_CUSTOM_VOLUME = 100;
+
+const CLASS_ALIASES: Record<string, string[]> = {
+  Logbook: ["Expedition Logbooks"],
+  Jewel: ["Jewels"],
+  Currency: ["Stackable Currency"],
+  Flasks: ["Life Flasks", "Mana Flasks"],
+};
+
+function expandClassAliases(classes: string[]): string[] {
+  const kept = classes.filter((name) => !(name in CLASS_ALIASES));
+  const expanded = classes.flatMap((name) => CLASS_ALIASES[name] ?? []);
+  return [...kept, ...expanded];
 }
 
-function parseCondition(condition: string): ParsedFilterCondition {
-  const [contentPart] = condition.split("#").map((part) => part.trim());
-  const parts = contentPart.trim().split(/\s+/);
-
-  if (parts[0] === "HasExplicitMod") {
-    const isOperator = VALID_OPERATORS.includes(
-      parts[1] as Exclude<Operator, Operator.NONE>,
-    );
-
-    let operator: string | undefined;
-    let stack: number | undefined;
-    let modString: string | undefined;
-
-    if (isOperator) {
-      operator = parts[1];
-      stack = Number(parts[2]);
-      if (!Number.isNaN(stack)) {
-        modString = parts.slice(3).join(" ");
-      }
-    } else {
-      // Check if parts[1] starts with an operator (e.g. ">=1")
-      // Sort operators by length descending to match longest first (e.g. ">=" before ">")
-      const sortedOperators = [...VALID_OPERATORS].sort(
-        (a, b) => b.length - a.length,
-      );
-      const matchedOp = sortedOperators.find((op) => parts[1].startsWith(op));
-
-      if (matchedOp) {
-        const potentialStack = parts[1].slice(matchedOp.length);
-        if (
-          potentialStack.length > 0 &&
-          !Number.isNaN(Number(potentialStack))
-        ) {
-          operator = matchedOp;
-          stack = Number(potentialStack);
-          modString = parts.slice(2).join(" ");
-        }
-      }
-    }
-
-    if (operator && stack !== undefined && modString !== undefined) {
-      const mods = parseValue(modString);
-      return {
-        property: parts[0],
-        operator,
-        value: {
-          stack,
-          mods: Array.isArray(mods) ? mods : [String(mods)],
-        },
-      };
+function splitComment(line: string): [content: string, comment: string] {
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') inQuotes = !inQuotes;
+    if (line[i] === "#" && !inQuotes) {
+      return [line.slice(0, i).trim(), line.slice(i + 1).trim()];
     }
   }
+  return [line.trim(), ""];
+}
 
-  const hasOperator =
-    parts.length > 1 &&
-    VALID_OPERATORS.includes(parts[1] as Exclude<Operator, Operator.NONE>);
-  let value = hasOperator
-    ? parseValue(parts.slice(2).join(" "))
-    : parseValue(parts.slice(1).join(" "));
+function tokenize(content: string): Token[] {
+  return [...content.matchAll(/"([^"]*)"|(\S+)/g)].map((match) =>
+    match[1] !== undefined
+      ? { text: match[1], quoted: true }
+      : { text: match[2], quoted: false },
+  );
+}
 
-  if (["Rarity"].includes(parts[0]) && Array.isArray(value)) {
-    value = value[0].split(" ");
-  }
+/** Splits a leading operator off the value tokens, glued (">=5") or not. */
+function splitOperator(tokens: Token[]): [Operator | null, Token[]] {
+  const [first, ...rest] = tokens;
+  if (!first || first.quoted) return [null, tokens];
 
+  const match = first.text.match(OPERATOR_PATTERN);
+  if (!match) return [null, tokens];
+
+  const operator = match[1] as Operator;
+  return match[2]
+    ? [operator, [{ text: match[2], quoted: false }, ...rest]]
+    : [operator, rest];
+}
+
+function parseCondition(content: string): ParsedFilterCondition {
+  const [property, ...valueTokens] = tokenize(content);
+  const [operator, values] = splitOperator(valueTokens);
   return {
-    property: parts[0],
-    operator: hasOperator ? parts[1] : null,
-    value,
+    property: property.text,
+    operator,
+    values: values.map((token) => token.text),
+    raw: content,
   };
 }
 
-function parseAction(action: string): ParsedFilterAction {
-  const parts = action.trim().split(/\s+/);
+function parseAction(content: string): ParsedFilterAction {
+  const [type, ...params] = tokenize(content);
   return {
-    type: parts[0],
-    params: parts
-      .slice(1)
-      .map((param) => (Number.isNaN(Number(param)) ? param : Number(param))),
+    type: type.text,
+    params: params.map((token) => token.text),
+    raw: content,
   };
 }
 
-function parseValue(value: string): string | number | boolean | string[] {
-  const parsedValue = value.replace(/^["']|["']$/g, "");
-
-  if (parsedValue === "True" || parsedValue === "False") {
-    return parsedValue === "True";
-  }
-
-  if (!Number.isNaN(Number(parsedValue))) {
-    return Number(parsedValue);
-  }
-
-  return parsedValue.split('" "').map((v) => v.replace(/"/g, ""));
-}
-
-export function parseExistingFilter(content: string): ParsedFilterRule[] {
+export function parseExistingFilter(content: string): ParsedFilter {
   const rules: ParsedFilterRule[] = [];
+  const skipped: string[] = [];
   let rule: ParsedFilterRule | null = null;
   let comment: string | undefined;
   let section: string | undefined;
@@ -192,10 +176,7 @@ export function parseExistingFilter(content: string): ParsedFilterRule[] {
     }
 
     if (line.startsWith("#")) {
-      if (
-        line.trim().startsWith("# Show") ||
-        line.trim().startsWith("# Hide")
-      ) {
+      if (line.startsWith("# Show") || line.startsWith("# Hide")) {
         continue;
       }
       if (!foundFirstSection || section) {
@@ -204,7 +185,8 @@ export function parseExistingFilter(content: string): ParsedFilterRule[] {
       continue;
     }
 
-    const [key, commentPart] = line.split("#").map((part) => part.trim());
+    const [key, commentPart] = splitComment(line);
+    if (!key) continue;
 
     if (/^(Show|Hide|Minimal)$/.test(key)) {
       if (rule) {
@@ -212,7 +194,7 @@ export function parseExistingFilter(content: string): ParsedFilterRule[] {
       }
 
       rule = {
-        type: key as "Show" | "Hide" | "Minimal",
+        type: key as BlockType,
         conditions: [],
         actions: [],
         comment: foundFirstSection ? section : comment || commentPart,
@@ -222,22 +204,18 @@ export function parseExistingFilter(content: string): ParsedFilterRule[] {
       continue;
     }
 
-    if (rule && key) {
-      if (key === "Continue") {
-        rule.continue = true;
-        continue;
-      }
-      if (
-        key.startsWith("Set") ||
-        key.startsWith("Play") ||
-        key.startsWith("MinimapIcon") ||
-        key.startsWith("DisableDropSound") ||
-        key.startsWith("EnableDropSound") ||
-        key.startsWith("CustomAlertSound")
-      ) {
-        rule.actions.push(parseAction(key));
-        continue;
-      }
+    const keyword = key.split(/\s+/)[0];
+
+    if (!rule || keyword === "Import") {
+      skipped.push(key);
+      continue;
+    }
+
+    if (key === "Continue") {
+      rule.continue = true;
+    } else if (ACTION_KEYWORDS.has(keyword)) {
+      rule.actions.push(parseAction(key));
+    } else {
       rule.conditions.push(parseCondition(key));
     }
   }
@@ -246,366 +224,250 @@ export function parseExistingFilter(content: string): ParsedFilterRule[] {
     rules.push(rule);
   }
 
-  return rules;
+  return { rules, skipped };
 }
 
-export async function importFilter(raw: string) {
-  const rules = parseExistingFilter(raw);
-  const convertedRules: FilterRule[] = [];
+function toBool(values: string[]): boolean {
+  return values[0]?.toLowerCase() === "true";
+}
 
-  for (const rule of rules) {
-    const basesToAdd = new Set<string>();
-    const rawBases: string[] = [];
-    const conditions: Conditions[] = [];
+function convertExplicitMod(condition: ParsedFilterCondition): Conditions {
+  const { operator, values } = condition;
+  const hasStack =
+    operator !== null && values.length > 0 && /^\d+$/.test(values[0]);
 
-    const baseTypeConditions = rule.conditions.filter(
-      (condition) => condition.property === "BaseType",
-    );
+  return createCondition(ConditionKey.EXPLICIT_MOD, {
+    operator: (hasStack ? operator : undefined) as Operator,
+    stack: (hasStack ? Number(values[0]) : undefined) as number,
+    value: hasStack ? values.slice(1) : values,
+  });
+}
 
-    for (const condition of baseTypeConditions) {
-      const isExact = condition.operator === "==" || condition.operator === "=";
-      const bases = condition.value;
-      const baseList = Array.isArray(bases) ? bases : [String(bases)];
+function convertCondition(condition: ParsedFilterCondition): Conditions {
+  const { property, values, raw } = condition;
+  const operator = condition.operator ?? undefined;
+  const key = PROPERTY_KEYS[property] ?? camelCase(property);
 
-      if (isExact) {
-        // Exact match: resolve each entry 1:1 against game data → rule.bases
-        for (const base of baseList) {
-          const trimmed = base.trim();
-          if (!trimmed) continue;
-          const item = itemIndex.findItemByBase(trimmed);
-          basesToAdd.add(item ? item.name : trimmed);
-        }
-      } else {
-        // Substring match: preserve raw strings → RawBaseTypeCondition
-        for (const base of baseList) {
-          const trimmed = base.trim();
-          if (trimmed) rawBases.push(trimmed);
-        }
-      }
-    }
-
-    if (rawBases.length) {
-      conditions.push(
-        createCondition(ConditionKey.RAW_BASE_TYPE, { value: rawBases }),
-      );
-    }
-
-    const otherConditions = rule.conditions.filter(
-      (condition) => !["BaseType"].includes(condition.property),
-    );
-
-    for (const condition of otherConditions) {
-      const { property, operator, value } = condition;
-
-      if (property === "SocketGroup") {
-        conditions.push(
-          createCondition(ConditionKey.SOCKET_GROUP, {
-            operator: operator as Operator,
-            value: String(value),
-          }),
-        );
-        continue;
-      }
-      if (property === "Sockets") {
-        conditions.push(
-          createCondition(ConditionKey.SOCKETS, {
-            operator: operator as Operator,
-            value: String(value),
-          }),
-        );
-        continue;
-      }
-      if (property === "Class") {
-        const classes = getClasses(
-          value as number | string | boolean | string[],
-        ) as string[];
-        conditions.push(
-          createCondition(ConditionKey.CLASSES, {
-            value: classes,
-          }),
-        );
-        continue;
-      }
-
-      if (property === "WaystoneTier") {
-        conditions.push(
-          createCondition(ConditionKey.WAYSTONE_TIER, {
-            operator: operator as Operator,
-            value: Number(value),
-          }),
-        );
-        continue;
-      }
-
-      if (property === "Rarity") {
-        const rarities = Array.isArray(value) ? value : [String(value)];
-        conditions.push(
-          createCondition(ConditionKey.RARITY, {
-            operator: operator as Operator | undefined,
-            value: rarities as Rarity[],
-          }),
-        );
-        continue;
-      }
-
-      let newCondition: Conditions | undefined;
-      const boolValue = (val: unknown) =>
-        val === "True" || val === "true" || val === true;
-
-      if (property === "AnyEnchantment") {
-        conditions.push(
-          createCondition(ConditionKey.ANY_ENCHANTMENT, {
-            value: boolValue(value),
-          }),
-        );
-        continue;
-      }
-
-      switch (property) {
-        case "Replica":
-          newCondition = createCondition(ConditionKey.REPLICA, {
-            value: boolValue(value),
-          });
-          break;
-        case "HasCruciblePassiveTree":
-          newCondition = createCondition(ConditionKey.CRUCIBLE_TREE, {
-            value: boolValue(value),
-          });
-          break;
-        case "AlternateQuality":
-          newCondition = createCondition(ConditionKey.ALTERNATE_QUALITY, {
-            value: boolValue(value),
-          });
-          break;
-        case "AlwaysShow":
-          newCondition = createCondition(ConditionKey.ALWAYS_SHOW, {
-            value: boolValue(value),
-          });
-          break;
-        case "ElderItem":
-          newCondition = createCondition(ConditionKey.ELDER_ITEM, {
-            value: boolValue(value),
-          });
-          break;
-        case "Foulborn":
-          newCondition = createCondition(ConditionKey.FOULBORN, {
-            value: boolValue(value),
-          });
-          break;
-        case "HasVaalUniqueMod":
-          newCondition = createCondition(ConditionKey.HAS_VAAL_UNIQUE_MOD, {
-            value: boolValue(value),
-          });
-          break;
-        case "IsVaalUnique":
-          newCondition = createCondition(ConditionKey.IS_VAAL_UNIQUE, {
-            value: boolValue(value),
-          });
-          break;
-        case "MemoryStrands":
-          newCondition = createCondition(ConditionKey.MEMORY_STRANDS, {
-            operator: operator as Operator,
-            value: Number(value),
-          });
-          break;
-        case "ShaperItem":
-          newCondition = createCondition(ConditionKey.SHAPER_ITEM, {
-            value: boolValue(value),
-          });
-          break;
-        case "TwiceCorrupted":
-          newCondition = createCondition(ConditionKey.TWICE_CORRUPTED, {
-            value: boolValue(value),
-          });
-          break;
-        case "UnidentifiedItemTier":
-          newCondition = createCondition(ConditionKey.UNIDENTIFIED_ITEM_TIER, {
-            operator: operator as Operator,
-            value: Number(value),
-          });
-          break;
-        case "ZanaMemory":
-          newCondition = createCondition(ConditionKey.ZANA_MEMORY, {
-            value: boolValue(value),
-          });
-          break;
-      }
-
-      if (newCondition) {
-        conditions.push(newCondition);
-        continue;
-      }
-
-      if (property === "HasExplicitMod") {
-        let stack: number | undefined;
-        let mods: string[] = [];
-
-        if (
-          typeof value === "object" &&
-          value !== null &&
-          !Array.isArray(value) &&
-          "stack" in value
-        ) {
-          stack = (value as any).stack;
-          mods = (value as any).mods;
-        } else if (Array.isArray(value)) {
-          mods = value;
-        } else if (typeof value === "string") {
-          mods = [value];
-        }
-
-        conditions.push(
-          createCondition(ConditionKey.EXPLICIT_MOD, {
-            operator: operator as Operator,
-            value: mods,
-            stack,
-          }),
-        );
-        continue;
-      }
-
-      conditions.push(
-        createCondition(camelCase(property) as ConditionKey, {
-          operator: operator as Operator,
-          value: value as any,
-        }),
-      );
-    }
-
-    const itemBases: FilterItem[] = [];
-
-    for (const base of basesToAdd) {
-      const itemBase = itemIndex.findItemByName(base);
-      if (itemBase) {
-        itemBases.push({
-          name: itemBase.name,
-          category: itemBase.category,
-          base: itemBase.base,
-          enabled: true,
-        });
-      } else {
-        // Preserve unresolved bases as raw strings so they survive round-trip.
-        // Without this, rules lose their BaseType condition and match everything.
-        itemBases.push({
-          name: base,
-          category: "",
-          base: base,
-          enabled: true,
-        });
-      }
-    }
-
-    const actions: Actions = {};
-
-    for (const action of rule.actions) {
-      if (action.type === "SetTextColor") {
-        actions.text = {
-          r: Number(action.params[0]),
-          g: Number(action.params[1]),
-          b: Number(action.params[2]),
-          a: action.params[3] ? Number(action.params[3]) : 240,
-          enabled: true,
-        };
-      }
-      if (action.type === "SetBackgroundColor") {
-        actions.background = {
-          r: Number(action.params[0]),
-          g: Number(action.params[1]),
-          b: Number(action.params[2]),
-          a: action.params[3] ? Number(action.params[3]) : 240,
-          enabled: true,
-        };
-      }
-      if (action.type === "SetBorderColor") {
-        actions.border = {
-          r: Number(action.params[0]),
-          g: Number(action.params[1]),
-          b: Number(action.params[2]),
-          a: action.params[3] ? Number(action.params[3]) : 240,
-          enabled: true,
-        };
-      }
-      if (action.type === "SetFontSize") {
-        actions.fontSize = Number(action.params[0]);
-      }
-      if (action.type === "MinimapIcon") {
-        const size = action.params[0];
-        actions.icon = {
-          size:
-            size === 2
-              ? IconSize.Small
-              : size === 1
-                ? IconSize.Medium
-                : IconSize.Large,
-          color: Color[action.params[1] as keyof typeof Color],
-          shape: Shape[action.params[2] as keyof typeof Shape],
-          enabled: true,
-        };
-      }
-      if (action.type === "PlayEffect") {
-        actions.beam = {
-          enabled: true,
-          color: Color[action.params[0] as keyof typeof Color],
-          temp: action.params[1] === "Temp",
-        };
-      }
-      if (action.type === "DisableDropSound") {
-        actions.dropSound = {
-          enabled: true,
-          toggle: false,
-        };
-      }
-      if (action.type === "EnableDropSound") {
-        actions.dropSound = {
-          enabled: true,
-          toggle: true,
-        };
-      }
-      if (action.type === "CustomAlertSound") {
-        actions.sound = {
-          enabled: true,
-          path: {
-            value: String(action.params[0]).replace(/^["']|["']$/g, ""),
-            path: String(action.params[0]).replace(/^["']|["']$/g, ""),
-            type: "custom",
-          },
-          volume:
-            typeof action.params[1] === "number"
-              ? action.params[1]
-              : Number.parseInt(action.params[1]),
-        };
-      }
-      if (action.type === "PlayAlertSound") {
-        const rawParam = String(action.params[0]).replace(/^["']|["']$/g, "");
-        actions.sound = {
-          enabled: true,
-          path: {
-            value: resolveDefaultSoundId(rawParam),
-            path: "",
-            type: "default",
-          },
-          volume:
-            typeof action.params[1] === "number"
-              ? action.params[1]
-              : Number.parseInt(action.params[1]),
-        };
-      }
-    }
-
-    const convertedRule: FilterRule = {
-      type: "standard",
-      id: ulid(),
-      name: rule.comment ?? "",
-      show: rule.type === "Show",
-      enabled: true,
-      conditions: conditions,
-      actions,
-      bases: itemBases,
-      continue: rule.continue ?? false,
-    };
-
-    convertedRules.push(convertedRule);
+  if (!isConditionKey(key) || !values.length) {
+    return createCondition(ConditionKey.RAW, { value: raw });
   }
 
-  return convertedRules;
+  switch (key) {
+    case ConditionKey.EXPLICIT_MOD:
+      return convertExplicitMod(condition);
+    case ConditionKey.CLASSES:
+      return createCondition(key, {
+        operator: operator ?? Operator.NONE,
+        value: expandClassAliases(values),
+      });
+    case ConditionKey.RARITY:
+      return createCondition(key, { operator, value: values as Rarity[] });
+    case ConditionKey.TRANSFIGURED_GEM: {
+      const isBool = /^(true|false)$/i.test(values[0]);
+      return createCondition(key, {
+        value: isBool ? toBool(values) : true,
+        names: isBool ? [] : values,
+      });
+    }
+  }
+
+  switch (conditionTypes[key].type) {
+    case ConditionInputType.CHECKBOX:
+      return createCondition(key, { value: toBool(values) } as never);
+    case ConditionInputType.SLIDER: {
+      const value = Number(values[0]);
+      if (Number.isNaN(value)) {
+        return createCondition(ConditionKey.RAW, { value: raw });
+      }
+      return createCondition(key, { operator, value } as never);
+    }
+    case ConditionInputType.SOCKET:
+      return createCondition(key, { operator, value: values[0] } as never);
+    case ConditionInputType.TEXT_LIST:
+    case ConditionInputType.SELECT:
+      return createCondition(key, { value: values } as never);
+    default:
+      return createCondition(ConditionKey.RAW, { value: raw });
+  }
+}
+
+function convertColor(
+  params: string[],
+  defaultAlpha: number,
+): ColorAction | undefined {
+  const [r, g, b, a = defaultAlpha] = params.map(Number);
+  if ([r, g, b, a].some((channel) => !Number.isFinite(channel))) {
+    return undefined;
+  }
+  return { r, g, b, a, enabled: true };
+}
+
+function parseVolume(param: string | undefined, fallback: number): number {
+  const volume = Number(param);
+  return param !== undefined && Number.isFinite(volume) ? volume : fallback;
+}
+
+function convertIconSize(size: string): IconSize {
+  if (size === "2") return IconSize.Small;
+  if (size === "1") return IconSize.Medium;
+  return IconSize.Large;
+}
+
+function convertAction(action: ParsedFilterAction): Partial<Actions> | null {
+  const { type, params } = action;
+
+  switch (type) {
+    case "SetTextColor": {
+      const text = convertColor(params, DEFAULT_ALPHA.text);
+      return text ? { text } : null;
+    }
+    case "SetBackgroundColor": {
+      const background = convertColor(params, DEFAULT_ALPHA.background);
+      return background ? { background } : null;
+    }
+    case "SetBorderColor": {
+      const border = convertColor(params, DEFAULT_ALPHA.border);
+      return border ? { border } : null;
+    }
+    case "SetFontSize": {
+      const fontSize = Number(params[0]);
+      return Number.isFinite(fontSize) ? { fontSize } : null;
+    }
+    case "MinimapIcon": {
+      const color = Color[params[1] as keyof typeof Color];
+      const shape = Shape[params[2] as keyof typeof Shape];
+      if (!color || !shape) return null;
+      return {
+        icon: { size: convertIconSize(params[0]), color, shape, enabled: true },
+      };
+    }
+    case "PlayEffect": {
+      const color = Color[params[0] as keyof typeof Color];
+      if (!color) return null;
+      return { beam: { enabled: true, color, temp: params[1] === "Temp" } };
+    }
+    case "DisableDropSound":
+    case "DisableDropSoundIfAlertSound":
+    case "EnableDropSound":
+    case "EnableDropSoundIfAlertSound":
+      return {
+        dropSound: {
+          enabled: true,
+          toggle: type.startsWith("Enable"),
+          ifAlertSound: type.endsWith("IfAlertSound"),
+        },
+      };
+    case "CustomAlertSound":
+    case "CustomAlertSoundOptional": {
+      const path = params[0];
+      if (!path || path === "None") return null;
+      return {
+        sound: {
+          enabled: true,
+          path: { value: path, path, type: "custom" },
+          volume: parseVolume(params[1], DEFAULT_CUSTOM_VOLUME),
+          optional: type === "CustomAlertSoundOptional",
+        },
+      };
+    }
+    case "PlayAlertSound":
+    case "PlayAlertSoundPositional": {
+      const id = params[0];
+      if (!id || id === "None") return null;
+      return {
+        sound: {
+          enabled: true,
+          path: { value: resolveDefaultSoundId(id), path: "", type: "default" },
+          volume: parseVolume(params[1], DEFAULT_ALERT_VOLUME),
+          positional: type === "PlayAlertSoundPositional",
+        },
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Actions that cannot be modelled (e.g. "PlayEffect None") are kept verbatim. */
+function convertActions(parsed: ParsedFilterAction[]): Actions {
+  return parsed.reduce<Actions>((actions, action) => {
+    const converted = convertAction(action);
+    if (converted) return { ...actions, ...converted };
+    return {
+      ...actions,
+      passthrough: [...(actions.passthrough ?? []), action.raw],
+    };
+  }, {});
+}
+
+function convertBases(rule: ParsedFilterRule): {
+  bases: FilterItem[];
+  rawBases: string[];
+} {
+  const exactBases = new Set<string>();
+  const rawBases: string[] = [];
+
+  for (const condition of rule.conditions) {
+    if (condition.property !== "BaseType") continue;
+    const isExact =
+      condition.operator === Operator.EXACT ||
+      condition.operator === Operator.EQ;
+    const names = condition.values
+      .map((value) => value.trim())
+      .filter((value) => value !== "");
+
+    for (const name of names) {
+      if (isExact) {
+        exactBases.add(itemIndex.findItemByBase(name)?.name ?? name);
+      } else {
+        rawBases.push(name);
+      }
+    }
+  }
+
+  // Unresolved bases are kept as raw strings so they survive a round-trip.
+  // Dropping them would leave the rule matching everything.
+  const bases = [...exactBases].map((name) => {
+    const item = itemIndex.findItemByName(name);
+    return item
+      ? {
+          name: item.name,
+          category: item.category,
+          base: item.base,
+          enabled: true,
+        }
+      : { name, category: "", base: name, enabled: true };
+  });
+
+  return { bases, rawBases };
+}
+
+function convertRule(rule: ParsedFilterRule): FilterRule {
+  const { bases, rawBases } = convertBases(rule);
+  const rawBaseConditions = rawBases.length
+    ? [createCondition(ConditionKey.RAW_BASE_TYPE, { value: rawBases })]
+    : [];
+
+  return {
+    type: "standard",
+    id: ulid(),
+    name: rule.comment ?? "",
+    show: rule.type === "Show",
+    minimal: rule.type === "Minimal",
+    enabled: true,
+    conditions: [
+      ...rawBaseConditions,
+      ...rule.conditions
+        .filter((condition) => condition.property !== "BaseType")
+        .map(convertCondition),
+    ],
+    actions: convertActions(rule.actions),
+    bases,
+    continue: rule.continue,
+  };
+}
+
+export async function importFilter(raw: string): Promise<ImportResult> {
+  const { rules, skipped } = parseExistingFilter(raw);
+  return { rules: rules.map(convertRule), skipped };
 }

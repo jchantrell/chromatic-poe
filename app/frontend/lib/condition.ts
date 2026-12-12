@@ -120,6 +120,12 @@ export enum ConditionKey {
   TWICE_CORRUPTED = "twiceCorrupted",
   UNIDENTIFIED_ITEM_TIER = "unidentifiedItemTier",
   ZANA_MEMORY = "zanaMemory",
+  EXCEPTIONAL = "exceptional",
+  FATED = "fated",
+  IMBUED = "imbued",
+  MIRAGE_MAP = "mirageMap",
+  VESTIGIAL = "vestigial",
+  RAW = "raw",
   UNIQUE_TIERS = "uniqueTiers",
   MISSING_UNIQUES = "missingUniques",
 }
@@ -224,6 +230,12 @@ export interface ConditionData {
   [ConditionKey.TWICE_CORRUPTED]: boolean;
   [ConditionKey.UNIDENTIFIED_ITEM_TIER]: number;
   [ConditionKey.ZANA_MEMORY]: boolean;
+  [ConditionKey.EXCEPTIONAL]: boolean;
+  [ConditionKey.FATED]: boolean;
+  [ConditionKey.IMBUED]: boolean;
+  [ConditionKey.MIRAGE_MAP]: boolean;
+  [ConditionKey.VESTIGIAL]: boolean;
+  [ConditionKey.RAW]: string;
   [ConditionKey.UNIQUE_TIERS]: string[];
   [ConditionKey.MISSING_UNIQUES]: string[];
 }
@@ -240,7 +252,6 @@ type AllConditionTypes = {
   [key in ConditionKey]: ConditionValues<key>;
 };
 
-// @ts-expect-error - TS struggles with generic indexing here
 export const conditionTypes: AllConditionTypes = {
   [ConditionKey.BASE_TYPE]: {
     label: "Bases",
@@ -357,7 +368,7 @@ export const conditionTypes: AllConditionTypes = {
     type: ConditionInputType.SLIDER,
     defaultValue: 1,
     min: 1,
-    max: 17,
+    max: 16,
     validFor: ValidFor.PoE2,
   },
   [ConditionKey.DROP_LEVEL]: {
@@ -467,22 +478,24 @@ export const conditionTypes: AllConditionTypes = {
   },
   [ConditionKey.SEARING_EXARCH_IMPLICIT]: {
     label: "Searing Exarch Implicits",
-    description: "The amount of Searing Exarch Implicits the item has",
+    description:
+      "The tier of the Searing Exarch implicit (1 Lesser to 6 Perfect)",
     group: ConditionGroup.GEAR,
     type: ConditionInputType.SLIDER,
-    defaultValue: 0,
-    min: 0,
-    max: 4,
+    defaultValue: 1,
+    min: 1,
+    max: 6,
     validFor: ValidFor.PoE1,
   },
   [ConditionKey.EATER_IMPLICIT]: {
     label: "Eater of Worlds Implicits",
-    description: "The amount of Eater of Worlds Implicits the item has",
+    description:
+      "The tier of the Eater of Worlds implicit (1 Lesser to 6 Perfect)",
     group: ConditionGroup.GEAR,
     type: ConditionInputType.SLIDER,
-    defaultValue: 0,
-    min: 0,
-    max: 4,
+    defaultValue: 1,
+    min: 1,
+    max: 6,
     validFor: ValidFor.PoE1,
   },
   [ConditionKey.LINKED_SOCKETS]: {
@@ -501,7 +514,7 @@ export const conditionTypes: AllConditionTypes = {
     group: ConditionGroup.SOCKETS,
     type: ConditionInputType.SOCKET,
     defaultValue: "1",
-    min: 1,
+    min: 0,
     max: 6,
   },
   [ConditionKey.SOCKET_GROUP]: {
@@ -590,16 +603,19 @@ export const conditionTypes: AllConditionTypes = {
     defaultValue: false,
     validFor: ValidFor.PoE1,
   },
-  // [ConditionKey.ARCHNEMESIS_MOD]: {
-  //   label: "Archnemesis Mods",
-  //   description: "A list of Archnemesis mods the item has (e.g. 'Toxic')",
-  //   group: ConditionGroup.MODS,
-  //   type: ConditionInputType.TEXT_LIST,
-  //   defaultValue: [],
-  // },
+  [ConditionKey.ARCHNEMESIS_MOD]: {
+    label: "Archnemesis Mods",
+    description: "A list of Archnemesis mods the item has (e.g. 'Toxic')",
+    group: ConditionGroup.UNUSED,
+    type: ConditionInputType.TEXT_LIST,
+    defaultValue: [],
+    options: [],
+    validFor: ValidFor.PoE1,
+  },
   [ConditionKey.TRANSFIGURED_GEM]: {
     label: "Transfigured Gem",
-    description: "Whether the item is a transfigured gem",
+    description:
+      "Whether the item is a transfigured gem (imported gem names are kept)",
     group: ConditionGroup.GEMS,
     type: ConditionInputType.CHECKBOX,
     defaultValue: false,
@@ -706,7 +722,6 @@ export const conditionTypes: AllConditionTypes = {
     group: ConditionGroup.GEAR,
     type: ConditionInputType.CHECKBOX,
     defaultValue: false,
-    validFor: ValidFor.PoE2,
   },
   [ConditionKey.UNIDENTIFIED_ITEM_TIER]: {
     label: "Unidentified Item Tier",
@@ -716,7 +731,6 @@ export const conditionTypes: AllConditionTypes = {
     defaultValue: 1,
     min: 1,
     max: 5,
-    validFor: ValidFor.PoE2,
   },
   [ConditionKey.ZANA_MEMORY]: {
     label: "Zana Memory",
@@ -725,6 +739,53 @@ export const conditionTypes: AllConditionTypes = {
     type: ConditionInputType.CHECKBOX,
     defaultValue: false,
     validFor: ValidFor.PoE1,
+  },
+  [ConditionKey.EXCEPTIONAL]: {
+    label: "Exceptional",
+    description: "Whether the item is an Exceptional gem",
+    group: ConditionGroup.GEMS,
+    type: ConditionInputType.CHECKBOX,
+    defaultValue: false,
+    validFor: ValidFor.PoE1,
+  },
+  [ConditionKey.FATED]: {
+    label: "Fated",
+    description: "Whether the item is Fated",
+    group: ConditionGroup.GEAR,
+    type: ConditionInputType.CHECKBOX,
+    defaultValue: false,
+    validFor: ValidFor.PoE1,
+  },
+  [ConditionKey.IMBUED]: {
+    label: "Imbued",
+    description: "Whether the item is an imbued gem",
+    group: ConditionGroup.GEMS,
+    type: ConditionInputType.CHECKBOX,
+    defaultValue: false,
+    validFor: ValidFor.PoE1,
+  },
+  [ConditionKey.MIRAGE_MAP]: {
+    label: "Mirage Map",
+    description: "Whether the item is a Mirage Map",
+    group: ConditionGroup.MAPS,
+    type: ConditionInputType.CHECKBOX,
+    defaultValue: false,
+    validFor: ValidFor.PoE1,
+  },
+  [ConditionKey.VESTIGIAL]: {
+    label: "Vestigial",
+    description: "Whether the item is Vestigial",
+    group: ConditionGroup.GEAR,
+    type: ConditionInputType.CHECKBOX,
+    defaultValue: false,
+    validFor: ValidFor.PoE1,
+  },
+  [ConditionKey.RAW]: {
+    label: "Unsupported",
+    description: "A condition Chromatic does not understand, kept as written",
+    group: ConditionGroup.UNUSED,
+    type: ConditionInputType.TEXT,
+    defaultValue: "",
   },
   [ConditionKey.UNIQUE_TIERS]: {
     label: "Unique Tiers",
@@ -940,14 +1001,16 @@ export class ClassesCondition implements ListCondition<string> {
   readonly key = ConditionKey.CLASSES;
   readonly type = ConditionType.LIST;
   value: string[];
-  constructor(opts?: { value?: string[] }) {
+  operator: Operator;
+  constructor(opts?: { value?: string[]; operator?: Operator }) {
     this.value = opts?.value ?? conditionTypes[this.key].defaultValue;
+    this.operator = opts?.operator ?? Operator.EXACT;
     createMutable(this);
   }
 
   serialize(): string {
     if (!this.value.length) return "";
-    return `Class ${Operator.EXACT} ${this.value.map(quoteFilterValue).join(" ")}`;
+    return `Class ${this.operator ? `${this.operator} ` : ""}${this.value.map(quoteFilterValue).join(" ")}`;
   }
 }
 
@@ -1126,7 +1189,6 @@ class TwiceCorruptedCondition implements BoolCondition {
   readonly key = ConditionKey.TWICE_CORRUPTED;
   readonly type = ConditionType.BOOL;
   value: boolean;
-  validFor: ValidFor = ValidFor.PoE2;
   constructor(opts?: { value?: boolean }) {
     this.value = opts?.value ?? conditionTypes[this.key].defaultValue;
     createMutable(this);
@@ -1142,7 +1204,6 @@ class UnidentifiedItemTierCondition implements ValueCondition<number> {
   readonly type = ConditionType.VALUE;
   operator: Operator;
   value: number;
-  validFor: ValidFor = ValidFor.PoE2;
 
   constructor(opts?: { operator?: Operator; value?: number }) {
     this.operator = opts?.operator ?? Operator.EXACT;
@@ -1167,6 +1228,90 @@ class ZanaMemoryCondition implements BoolCondition {
 
   serialize(): string {
     return `ZanaMemory ${this.value ? "True" : "False"}`;
+  }
+}
+
+class ExceptionalCondition implements BoolCondition {
+  readonly key = ConditionKey.EXCEPTIONAL;
+  readonly type = ConditionType.BOOL;
+  value: boolean;
+  constructor(opts?: { value?: boolean }) {
+    this.value = opts?.value ?? conditionTypes[this.key].defaultValue;
+    createMutable(this);
+  }
+
+  serialize(): string {
+    return `Exceptional ${this.value ? "True" : "False"}`;
+  }
+}
+
+class FatedCondition implements BoolCondition {
+  readonly key = ConditionKey.FATED;
+  readonly type = ConditionType.BOOL;
+  value: boolean;
+  constructor(opts?: { value?: boolean }) {
+    this.value = opts?.value ?? conditionTypes[this.key].defaultValue;
+    createMutable(this);
+  }
+
+  serialize(): string {
+    return `Fated ${this.value ? "True" : "False"}`;
+  }
+}
+
+class ImbuedCondition implements BoolCondition {
+  readonly key = ConditionKey.IMBUED;
+  readonly type = ConditionType.BOOL;
+  value: boolean;
+  constructor(opts?: { value?: boolean }) {
+    this.value = opts?.value ?? conditionTypes[this.key].defaultValue;
+    createMutable(this);
+  }
+
+  serialize(): string {
+    return `Imbued ${this.value ? "True" : "False"}`;
+  }
+}
+
+class MirageMapCondition implements BoolCondition {
+  readonly key = ConditionKey.MIRAGE_MAP;
+  readonly type = ConditionType.BOOL;
+  value: boolean;
+  constructor(opts?: { value?: boolean }) {
+    this.value = opts?.value ?? conditionTypes[this.key].defaultValue;
+    createMutable(this);
+  }
+
+  serialize(): string {
+    return `MirageMap ${this.value ? "True" : "False"}`;
+  }
+}
+
+class VestigialCondition implements BoolCondition {
+  readonly key = ConditionKey.VESTIGIAL;
+  readonly type = ConditionType.BOOL;
+  value: boolean;
+  constructor(opts?: { value?: boolean }) {
+    this.value = opts?.value ?? conditionTypes[this.key].defaultValue;
+    createMutable(this);
+  }
+
+  serialize(): string {
+    return `Vestigial ${this.value ? "True" : "False"}`;
+  }
+}
+
+export class RawCondition implements Condition<string> {
+  readonly key = ConditionKey.RAW;
+  readonly type = ConditionType.VALUE;
+  value: string;
+  constructor(opts?: { value?: string }) {
+    this.value = opts?.value ?? conditionTypes[this.key].defaultValue;
+    createMutable(this);
+  }
+
+  serialize(): string {
+    return this.value;
   }
 }
 
@@ -1403,12 +1548,17 @@ class TransfiguredGemCondition implements BoolCondition {
   readonly key = ConditionKey.TRANSFIGURED_GEM;
   readonly type = ConditionType.BOOL;
   value: boolean;
-  constructor(opts?: { value?: boolean }) {
+  names: string[];
+  constructor(opts?: { value?: boolean; names?: string[] }) {
     this.value = opts?.value ?? conditionTypes[this.key].defaultValue;
+    this.names = opts?.names ?? [];
     createMutable(this);
   }
 
   serialize(): string {
+    if (this.value && this.names.length) {
+      return `TransfiguredGem ${this.names.map(quoteFilterValue).join(" ")}`;
+    }
     return `TransfiguredGem ${this.value ? "True" : "False"}`;
   }
 }
@@ -1737,6 +1887,12 @@ const conditionConstructors = verifyConstructors({
   [ConditionKey.TWICE_CORRUPTED]: TwiceCorruptedCondition,
   [ConditionKey.UNIDENTIFIED_ITEM_TIER]: UnidentifiedItemTierCondition,
   [ConditionKey.ZANA_MEMORY]: ZanaMemoryCondition,
+  [ConditionKey.EXCEPTIONAL]: ExceptionalCondition,
+  [ConditionKey.FATED]: FatedCondition,
+  [ConditionKey.IMBUED]: ImbuedCondition,
+  [ConditionKey.MIRAGE_MAP]: MirageMapCondition,
+  [ConditionKey.VESTIGIAL]: VestigialCondition,
+  [ConditionKey.RAW]: RawCondition,
   [ConditionKey.UNIQUE_TIERS]: UniqueTiersCondition,
   [ConditionKey.MISSING_UNIQUES]: MissingUniquesCondition,
 });
@@ -1754,13 +1910,24 @@ export function createCondition<
   I extends Instance<ConditionConstructors[K]>,
 >(kind: K, ...args: ConstructorParameters<ConditionConstructors[K]>): I {
   const Ctor = conditionConstructors[kind];
+  if (!Ctor) {
+    throw new Error(`Unknown condition "${kind}"`);
+  }
   // @ts-expect-error - TS cannot verify that the constructor matches the key because of the generic K
   return new Ctor(...args);
+}
+
+export function isConditionKey(key: string): key is ConditionKeys {
+  return key in conditionConstructors;
 }
 
 export function convertRawToConditions(objs: Conditions[]): Conditions[] {
   const conditions: Conditions[] = [];
   for (const condition of objs) {
+    if (!isConditionKey(condition.key)) {
+      console.warn(`Dropping unknown condition "${condition.key}"`);
+      continue;
+    }
     conditions.push(createCondition(condition.key, condition as any));
   }
   return conditions;

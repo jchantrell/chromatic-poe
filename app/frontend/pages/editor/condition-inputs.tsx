@@ -1,6 +1,7 @@
 import { CloseIcon } from "@app/icons";
 import { type ConditionKey, conditionTypes } from "@app/lib/condition";
 import type { enchantIndex, modIndex, SearchableMod } from "@app/lib/mods";
+import { store } from "@app/store";
 import { Badge } from "@app/ui/badge";
 import { Button } from "@app/ui/button";
 import { Checkbox } from "@app/ui/checkbox";
@@ -290,7 +291,7 @@ function parseSocketValue(value: string): {
   if (!match) return { count: 1, colors: [] };
   const colors = (match[2]?.toUpperCase().split("") ?? []) as SocketColor[];
   const count = match[1]
-    ? Math.max(1, Math.min(6, Number(match[1])))
+    ? Math.max(0, Math.min(6, Number(match[1])))
     : Math.max(1, colors.length);
   return { count, colors };
 }
@@ -314,7 +315,7 @@ export function SocketInput(props: {
   }
 
   function updateCount(raw: number) {
-    const clamped = Math.max(1, Math.min(6, raw));
+    const clamped = Math.max(0, Math.min(6, raw));
     const trimmed = colors().slice(0, clamped);
     setCount(clamped);
     setColors(trimmed);
@@ -335,7 +336,10 @@ export function SocketInput(props: {
   return (
     <div class='flex flex-col gap-1.5'>
       <SliderInput key={props.key} value={count()} onChange={updateCount} />
-      <div class='flex gap-1.5 flex-wrap'>
+      <div
+        class='flex gap-1.5 flex-wrap'
+        classList={{ hidden: store.filter?.poeVersion === 2 }}
+      >
         <SocketColorSelect index={0} colors={colors()} onSelect={updateColor} />
         {colors()[0] && (
           <SocketColorSelect

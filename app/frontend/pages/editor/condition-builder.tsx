@@ -461,6 +461,9 @@ const operators = [
   Operator.EXACT,
   Operator.GT,
   Operator.LT,
+  Operator.EQ,
+  Operator.NEQ,
+  Operator.NEQ2,
 ];
 
 export default function ConditionManager(props: { rule: FilterRule }) {
@@ -538,6 +541,7 @@ export default function ConditionManager(props: { rule: FilterRule }) {
     if (store.filter && props.rule) {
       excuteCmd(store.filter, () => {
         props.rule.show = checked;
+        props.rule.minimal = false;
       });
     }
   }
@@ -815,6 +819,11 @@ export default function ConditionManager(props: { rule: FilterRule }) {
                           updateCondition(condition, "value", v);
                         }}
                       />
+                    )}
+                    {conditionType.type === "text" && (
+                      <code class='text-sm break-all'>
+                        {condition.value as string}
+                      </code>
                     )}
                     {conditionType.type === "checkbox" && (
                       <CheckboxInput

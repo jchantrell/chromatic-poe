@@ -46,14 +46,18 @@ export type Actions = {
   text?: ColorAction;
   border?: ColorAction;
   background?: ColorAction;
-  dropSound?: { enabled: boolean; toggle: boolean };
+  dropSound?: { enabled: boolean; toggle: boolean; ifAlertSound?: boolean };
   icon?: { size: IconSize; shape: Shape; color: Color; enabled: boolean };
   beam?: { temp: boolean; color: Color; enabled: boolean };
   sound?: {
     path: { value: string; path?: string; type: "custom" | "default" };
     volume: number;
     enabled: boolean;
+    positional?: boolean;
+    optional?: boolean;
   };
+  /** Action lines kept verbatim, e.g. disabling forms like "PlayEffect None". */
+  passthrough?: string[];
 };
 
 export enum IconSize {
@@ -110,26 +114,21 @@ export function setBackgroundColor(color: RgbColor) {
 export function setFontSize(size: number) {
   return `SetFontSize ${size}`;
 }
-export function playAlertSound(
-  id: number,
-  volume: number,
-  positional?: boolean,
-) {
-  return `${positional ? "PlayAlertSoundPositional" : "PlayAlertSound"} ${id} ${volume}`;
+export function dropSound(enable: boolean, ifAlertSound?: boolean) {
+  return `${enable ? "EnableDropSound" : "DisableDropSound"}${ifAlertSound ? "IfAlertSound" : ""}`;
 }
-export function dropSound(enable: boolean) {
-  return enable ? "EnableDropSound" : "DisableDropSound";
-}
-export function alertSound(
-  filePath: string,
-  type: "custom" | "default" | "cached",
-  allowMissingFile: boolean,
-  volume?: number,
-) {
-  if (type === "custom" || type === "cached") {
-    return `CustomAlertSound${allowMissingFile ? "Optional" : ""} "${filePath}" ${volume ? volume : ""}`;
+export function alertSound(sound: NonNullable<Actions["sound"]>) {
+  const volume = Number.isFinite(sound.volume) ? ` ${sound.volume}` : "";
+  if (sound.path.type === "default") {
+    const keyword = sound.positional
+      ? "PlayAlertSoundPositional"
+      : "PlayAlertSound";
+    return `${keyword} ${resolveDefaultSoundDisplayName(sound.path.value)}${volume}`;
   }
-  return `PlayAlertSound ${resolveDefaultSoundDisplayName(filePath)} ${volume}`;
+  const keyword = sound.optional
+    ? "CustomAlertSoundOptional"
+    : "CustomAlertSound";
+  return `${keyword} "${sound.path.path}"${volume}`;
 }
 export function minimapIcon(size: IconSize, color: Color, shape: Shape) {
   return `MinimapIcon ${getIconSize(size)} ${color} ${shape}`;
@@ -139,7 +138,7 @@ export function playEffect(color: Color, temporary?: boolean) {
 }
 
 export function serializeActions(actions: Actions) {
-  const strs = [];
+  const strs = [...(actions.passthrough ?? [])];
 
   if (actions.fontSize) {
     strs.push(setFontSize(actions.fontSize));
@@ -159,22 +158,12 @@ export function serializeActions(actions: Actions) {
     );
   }
   if (actions.dropSound?.enabled) {
-    strs.push(dropSound(actions.dropSound.toggle));
-  }
-
-  const validSound = actions.sound?.path.value !== "";
-
-  if (actions.sound?.enabled && validSound) {
     strs.push(
-      alertSound(
-        actions.sound.path.type === "default"
-          ? actions.sound.path.value
-          : actions.sound.path.path,
-        actions.sound.path.type,
-        false,
-        actions.sound.volume,
-      ),
+      dropSound(actions.dropSound.toggle, actions.dropSound.ifAlertSound),
     );
+  }
+  if (actions.sound?.enabled && actions.sound.path.value !== "") {
+    strs.push(alertSound(actions.sound));
   }
   if (actions.beam?.enabled) {
     strs.push(playEffect(actions.beam.color, actions.beam.temp));

@@ -34,6 +34,7 @@ const MAX_UNDO_STACK = 100;
 export enum Block {
   show = "Show",
   hide = "Hide",
+  minimal = "Minimal",
   continue = "Continue",
 }
 
@@ -44,6 +45,7 @@ export interface FilterRule {
   name: string;
   type: string;
   show: boolean;
+  minimal?: boolean;
   enabled: boolean;
   conditions: Conditions[];
   actions: Actions;
@@ -360,7 +362,7 @@ export class Filter {
 
     return this.createTextBlock(
       rule.name,
-      rule.show,
+      rule.minimal ? Block.minimal : rule.show ? Block.show : Block.hide,
       rule.continue,
       rule.actions,
       conditions,
@@ -369,13 +371,12 @@ export class Filter {
 
   createTextBlock(
     description: string,
-    show: boolean,
+    block: Block,
     continueStmt: boolean,
     actions: Actions,
     conditions: Conditions[],
   ) {
     const eol = chromatic.eol();
-    const block = show ? Block.show : Block.hide;
     const conditionText = serializeConditions(conditions)
       .filter((condition) => condition !== "")
       .map((condition) => `  ${condition}${eol}`)
@@ -435,7 +436,13 @@ export async function generateFilter(
       }
     }
 
-    rules = await importFilter(raw);
+    const imported = await importFilter(raw);
+    rules = imported.rules;
+    if (imported.skipped.length) {
+      toast.warning(
+        `Skipped ${imported.skipped.length} unsupported line(s): ${imported.skipped.slice(0, 3).join(", ")}`,
+      );
+    }
   }
 
   return new Filter({
