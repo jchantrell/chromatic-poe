@@ -102,11 +102,11 @@ const MODIFIABLE_CLASSES = [
 ];
 
 const POE1_STAT_FILES = [
-  "metadata/statdescriptions/stat_descriptions.txt",
-  "metadata/statdescriptions/map_stat_descriptions.txt",
-  "metadata/statdescriptions/heist_equipment_stat_descriptions.txt",
-  "metadata/statdescriptions/sanctum_relic_stat_descriptions.txt",
-  "metadata/statdescriptions/atlas_stat_descriptions.txt",
+  "metadata/statdescriptions/stat_descriptions.csd",
+  "metadata/statdescriptions/map_stat_descriptions.csd",
+  "metadata/statdescriptions/heist_equipment_stat_descriptions.csd",
+  "metadata/statdescriptions/sanctum_relic_stat_descriptions.csd",
+  "metadata/statdescriptions/atlas_stat_descriptions.csd",
 ];
 
 const POE2_STAT_FILES = [

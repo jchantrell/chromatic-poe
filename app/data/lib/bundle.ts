@@ -1,3 +1,6 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   decompressSliceInBundle,
   getFileInfo,
@@ -6,21 +9,35 @@ import {
 import { isPoE2 } from "../../frontend/lib/patch.js";
 
 const BUNDLE_DIR = "Bundles2";
-const MAX_RETRIES = 3;
-const BASE_DELAY = 1000;
+const MAX_RETRIES = 5;
+const BASE_DELAY = 2000;
+const CACHE_DIR = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../.cache/bundles",
+);
 
+// The CDN answers 403 when rate limiting, so every failure is retried.
 async function fetchWithRetry(url: string): Promise<ArrayBuffer> {
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     const res = await fetch(url);
     if (res.ok) return res.arrayBuffer();
-    if (attempt < MAX_RETRIES - 1) {
-      const delay = BASE_DELAY * 2 ** attempt;
-      await new Promise((r) => setTimeout(r, delay));
-    } else {
+    if (attempt === MAX_RETRIES - 1) {
       throw new Error(`CDN fetch failed: ${url} (${res.status})`);
     }
+    await new Promise((r) => setTimeout(r, BASE_DELAY * 2 ** attempt));
   }
   throw new Error("Unreachable");
+}
+
+function readDiskCache(path: string): ArrayBuffer | undefined {
+  if (!existsSync(path)) return undefined;
+  const file = readFileSync(path);
+  return file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
+}
+
+function writeDiskCache(path: string, buffer: ArrayBuffer): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, new Uint8Array(buffer));
 }
 
 export class NodeBundleManager {
@@ -47,10 +64,18 @@ export class NodeBundleManager {
       ? "https://patch-poe2.poecdn.com"
       : "https://patch.poecdn.com";
 
+    const diskPath = resolve(CACHE_DIR, patch, name);
+    const onDisk = readDiskCache(diskPath);
+    if (onDisk) {
+      this.cache.set(cacheKey, onDisk);
+      return onDisk;
+    }
+
     console.log(`Downloading: ${name}`);
     const buffer = await fetchWithRetry(
       `${cdnUrl}/${patch}/${BUNDLE_DIR}/${name}`,
     );
+    writeDiskCache(diskPath, buffer);
     this.cache.set(cacheKey, buffer);
     return buffer;
   }
