@@ -561,7 +561,7 @@ function extractPoE2(
 function getPosition(
   genType: string,
 ): "prefix" | "suffix" | "affix" | "enchant" {
-  const gen = parseInt(genType);
+  const gen = Number.parseInt(genType, 10);
   if (gen === GenType.PREFIX) return "prefix";
   if (gen === GenType.SUFFIX) return "suffix";
   if (

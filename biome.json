@@ -45,7 +45,9 @@
       "!/**/dist",
       "!/**/node_modules",
       "!app/proxy/.wrangler",
-      "!app/tauri/target"
+      "!app/tauri/target",
+      "!app/data/output",
+      "!.cache"
     ]
   },
   "assist": {

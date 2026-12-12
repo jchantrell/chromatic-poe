@@ -64,7 +64,7 @@ function formatList(names: string[]): string {
 async function send(content: string): Promise<void> {
   const truncated =
     content.length > MAX_CONTENT_LENGTH
-      ? content.slice(0, MAX_CONTENT_LENGTH - 20) + "\n... (truncated)"
+      ? `${content.slice(0, MAX_CONTENT_LENGTH - 20)}\n... (truncated)`
       : content;
 
   if (!DISCORD_WEBHOOK_URL) {
