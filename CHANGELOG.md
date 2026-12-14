@@ -1,4 +1,12 @@
 See [releases](https://github.com/jchantrell/chromatic-poe/releases) for all versions.
+## [0.23.1](https://github.com/jchantrell/chromatic-poe/compare/chromatic-poe-v0.23.0...chromatic-poe-v0.23.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* allow writing filters to Proton prefixes under hidden Steam folders ([a921183](https://github.com/jchantrell/chromatic-poe/commit/a92118313909087de7156a2c1792948b61d3bd6d))
+* migrate PoE2 Shields class to the 1.0 shield classes ([9aa7c58](https://github.com/jchantrell/chromatic-poe/commit/9aa7c58c4a8265d6e907415bd03d74e72ea0ee10))
+
 ## [0.23.0](https://github.com/jchantrell/chromatic-poe/compare/chromatic-poe-v0.22.0...chromatic-poe-v0.23.0) (2026-12-12)
 
 
