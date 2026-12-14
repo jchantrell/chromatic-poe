@@ -4,6 +4,7 @@ import {
   type Conditions,
   convertRawToConditions,
   MissingUniquesCondition,
+  migrateRenamedClasses,
   Rarity,
   RarityCondition,
   serializeConditions,
@@ -109,7 +110,10 @@ export class Filter {
       const migrated = {
         ...rule,
         type: "standard",
-        conditions: convertRawToConditions(rule.conditions),
+        conditions: migrateRenamedClasses(
+          convertRawToConditions(rule.conditions),
+          params.poeVersion,
+        ),
       };
       if (rule.type === "unique-collection" && "uniqueCollection" in rule) {
         const uc = (rule as any).uniqueCollection;

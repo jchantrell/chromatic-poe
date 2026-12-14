@@ -1933,6 +1933,27 @@ export function convertRawToConditions(objs: Conditions[]): Conditions[] {
   return conditions;
 }
 
+const RENAMED_CLASSES: Record<number, Record<string, string[]>> = {
+  2: { Shields: ["Tower Shields", "Targes", "Crest Shields"] },
+};
+
+export function migrateRenamedClasses(
+  conditions: Conditions[],
+  poeVersion: number,
+): Conditions[] {
+  const renamed = RENAMED_CLASSES[poeVersion] ?? {};
+  return conditions.map((condition) => {
+    if (condition.key !== ConditionKey.CLASSES) return condition;
+    if (!condition.value.some((name) => name in renamed)) return condition;
+    return new ClassesCondition({
+      operator: condition.operator,
+      value: [
+        ...new Set(condition.value.flatMap((name) => renamed[name] ?? [name])),
+      ],
+    });
+  });
+}
+
 export function serializeConditions(conditions: Conditions[]) {
   const strs = [];
   for (const condition of conditions) {

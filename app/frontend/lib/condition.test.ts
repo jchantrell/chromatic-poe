@@ -9,6 +9,7 @@ vi.mock("./items", () => ({ itemIndex: { classes: [] } }));
 import {
   BaseTypeCondition,
   ClassesCondition,
+  migrateRenamedClasses,
   RawBaseTypeCondition,
 } from "./condition";
 
@@ -65,5 +66,20 @@ describe("ClassesCondition.serialize", () => {
   it("strips embedded quotes from values before wrapping", () => {
     const cond = new ClassesCondition({ value: ['"Some Class"'] });
     expect(cond.serialize()).toBe('Class == "Some Class"');
+  });
+});
+
+describe("migrateRenamedClasses", () => {
+  const shields = new ClassesCondition({ value: ["Shields", "Foci"] });
+
+  it("splits PoE2 Shields into the 1.0 shield classes", () => {
+    const [migrated] = migrateRenamedClasses([shields], 2);
+    expect(migrated.serialize()).toBe(
+      'Class == "Tower Shields" "Targes" "Crest Shields" "Foci"',
+    );
+  });
+
+  it("leaves PoE1 Shields alone", () => {
+    expect(migrateRenamedClasses([shields], 1)).toEqual([shields]);
   });
 });
