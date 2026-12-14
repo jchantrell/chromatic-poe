@@ -46,6 +46,7 @@
       "!/**/node_modules",
       "!app/proxy/.wrangler",
       "!app/tauri/target",
+      "!app/tauri/gen",
       "!app/data/output",
       "!.cache"
     ]

@@ -46,6 +46,14 @@
     "fs:allow-data-read-recursive",
     "fs:allow-data-write-recursive",
     "fs:allow-document-read-recursive",
-    "fs:allow-document-write-recursive"
+    "fs:allow-document-write-recursive",
+    {
+      "identifier": "fs:scope",
+      "allow": [
+        { "path": "$HOME/.steam/**" },
+        { "path": "$HOME/.local/share/Steam/**" },
+        { "path": "$HOME/.var/app/com.valvesoftware.Steam/**" }
+      ]
+    }
   ]
 }
